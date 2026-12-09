@@ -23,7 +23,30 @@ export class CompletableComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.coreStateFacade.setPageTitle('@cognizone/model-utils', 'Completable');
-    const src = this.route.snapshot.queryParams.src ?? 'assets/docs/model-utils/index.html';
+    const docsBase = new URL('assets/docs/model-utils/', document.baseURI);
+    const requestedSrc: unknown = this.route.snapshot.queryParams.src;
+    let src = new URL('index.html', docsBase).href;
+
+    if (typeof requestedSrc === 'string') {
+      try {
+        const requested = new URL(requestedSrc, document.baseURI);
+        const page = requested.pathname.slice(docsBase.pathname.length);
+        // Rebuild the URL from the bundled docs directory and a static HTML page path.
+        if (
+          requested.protocol === docsBase.protocol &&
+          requested.origin === docsBase.origin &&
+          requested.pathname.startsWith(docsBase.pathname) &&
+          /^(?:[\w.-]+\/)*[\w.-]+\.html$/.test(page)
+        ) {
+          const doc = new URL(page, docsBase);
+          doc.search = requested.search;
+          doc.hash = requested.hash;
+          src = doc.href;
+        }
+      } catch {
+        // Keep the default documentation page when the URL cannot be parsed.
+      }
+    }
     this.src = this.domSanitizer.bypassSecurityTrustResourceUrl(src);
   }
 
