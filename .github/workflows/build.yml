@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: node:18
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: TypeScript syntax check
+        shell: bash
+        run: |
+          npm install --silent --no-audit --no-fund --prefix /tmp/tsc typescript@4.8.4
+          cat > /tmp/ts-syntax.js <<'EOF'
+          // Reports every TypeScript syntax error under the given folders; exit 1 when there is one.
+          const ts = require('typescript');
+          const fs = require('fs');
+          const path = require('path');
+          let bad = 0;
+          let seen = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                if (entry.name !== 'node_modules') walk(file);
+              } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+                seen += 1;
+                const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+                  fileName: file,
+                  reportDiagnostics: true,
+                  compilerOptions: { jsx: 'preserve', experimentalDecorators: true, target: 'es2020' },
+                });
+                for (const d of out.diagnostics || []) {
+                  bad += 1;
+                  console.log(`${file}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+                }
+              }
+            }
+          }
+          process.argv.slice(2).filter((dir) => fs.existsSync(dir)).forEach(walk);
+          console.log(`${seen} files checked, ${bad} syntax errors`);
+          process.exit(bad ? 1 : 0);
+          EOF
+          NODE_PATH=/tmp/tsc/node_modules node /tmp/ts-syntax.js libs apps tools
