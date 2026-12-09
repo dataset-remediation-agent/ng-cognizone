@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    container: node:18
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        shell: bash
+        run: |
+          export HUSKY=0 CYPRESS_INSTALL_BINARY=0; npm ci --ignore-scripts --no-audit --no-fund && npx ngcc --properties es2020 browser module main && (cd libs/cli && npm install --ignore-scripts --no-audit --no-fund)
+      - name: Build
+        shell: bash
+        run: |
+          npm run build-tools
+      - name: Run unit tests
+        shell: bash
+        run: |
+          NX_DAEMON=false CI=true npx nx run-many --target=test --all --skip-nx-cache --exclude=docs,docs-app --parallel=2
