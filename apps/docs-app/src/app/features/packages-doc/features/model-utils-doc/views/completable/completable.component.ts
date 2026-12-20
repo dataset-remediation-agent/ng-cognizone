@@ -24,7 +24,27 @@ export class CompletableComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.coreStateFacade.setPageTitle('@cognizone/model-utils', 'Completable');
     const src = this.route.snapshot.queryParams.src ?? 'assets/docs/model-utils/index.html';
-    this.src = this.domSanitizer.bypassSecurityTrustResourceUrl(src);
+    const docsRoot = new URL('assets/docs/model-utils/', document.baseURI);
+    let frameUrl = new URL('index.html', docsRoot);
+    if (typeof src === 'string') {
+      try {
+        const candidate = new URL(src, document.baseURI);
+        // The iframe stores absolute URLs when navigating between generated docs pages.
+        if (
+          (candidate.protocol === 'http:' || candidate.protocol === 'https:') &&
+          candidate.origin === window.location.origin &&
+          !candidate.username &&
+          !candidate.password &&
+          candidate.pathname.startsWith(docsRoot.pathname) &&
+          /^(?:[\w.-]+\/)*[\w.-]+\.html$/.test(candidate.pathname.slice(docsRoot.pathname.length))
+        ) {
+          frameUrl = candidate;
+        }
+      } catch {
+        // Malformed links use the documentation index, like other disallowed URLs.
+      }
+    }
+    this.src = this.domSanitizer.bypassSecurityTrustResourceUrl(frameUrl.href);
   }
 
   ngOnDestroy(): void {
